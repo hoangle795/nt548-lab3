@@ -1,0 +1,17 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shop
+  namespace: monitoring
+  labels:
+    release: kps          # để Prometheus chọn
+spec:
+  namespaceSelector:
+    matchNames: [shop]
+  selector:
+    matchLabels:
+      part-of: shop       # label của Service
+  endpoints:
+    - port: http          # TÊN port trong Service
+      path: /metrics
+      interval: 15s

@@ -1,0 +1,71 @@
+# Chart: prometheus-community/kube-prometheus-stack, version 96.3.0
+# Không ghi token/mật khẩu vào file này: tất cả đọc từ Secret (scripts/create-secrets.sh).
+fullnameOverride: kps
+
+# kind: các thành phần control-plane chỉ nghe 127.0.0.1 (hoặc không tồn tại) -> tắt để không có target DOWN
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeProxy: { enabled: false }
+
+prometheus:
+  prometheusSpec:
+    externalUrl: https://prometheus.lab.local
+    retention: 2d
+    # true (mặc định): chỉ chọn ServiceMonitor / PrometheusRule có label release=kps
+    serviceMonitorSelectorNilUsesHelmValues: true
+    ruleSelectorNilUsesHelmValues: true
+    resources:
+      requests: { cpu: 100m, memory: 512Mi }
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  grafana.ini:
+    server:
+      root_url: https://grafana.lab.local
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+
+alertmanager:
+  alertmanagerSpec:
+    externalUrl: https://alertmanager.lab.local
+    # Secret được mount vào /etc/alertmanager/secrets/alertmanager-secrets/
+    secrets:
+      - alertmanager-secrets
+  config:
+    global:
+      resolve_timeout: 5m
+      smtp_smarthost: smtp.gmail.com:587
+      smtp_from: your.account@gmail.com            # ĐỔI
+      smtp_auth_username: your.account@gmail.com   # ĐỔI
+      smtp_auth_password_file: /etc/alertmanager/secrets/alertmanager-secrets/smtp-password
+    route:
+      receiver: "null"                   # cảnh báo có sẵn của chart không gửi đi
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 1m
+      repeat_interval: 1h
+      routes:
+        - matchers: ['team="nt548"']     # chỉ gửi rule của nhóm
+          receiver: slack-email
+    receivers:
+      - name: "null"
+      - name: slack-email
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-secrets/slack-webhook-url
+            channel: "#nt548-lab3"                     # ĐỔI cho khớp channel của webhook
+            send_resolved: true
+            title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.severity }})'
+            text: |-
+              {{ range .Alerts }}*{{ .Annotations.summary }}*
+              {{ .Annotations.description }}
+              {{ end }}
+        email_configs:
+          - to: your.group@example.com             # ĐỔI
+            send_resolved: true

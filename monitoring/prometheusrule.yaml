@@ -1,0 +1,46 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nt548-rules
+  namespace: monitoring
+  labels:
+    release: kps
+spec:
+  groups:
+    - name: nt548.shop
+      rules:
+        - alert: ShopServiceDown
+          # Không dùng up == 0: khi scale về 0 thì target biến mất nên up không còn mẫu nào
+          expr: kube_deployment_status_replicas_available{namespace="shop", deployment=~"frontend|products|orders"} == 0
+          for: 1m
+          labels: { severity: critical, team: nt548 }
+          annotations:
+            summary: "Dịch vụ {{ $labels.deployment }} đã ngừng"
+            description: "Deployment {{ $labels.deployment }} không còn replica sẵn sàng hơn 1 phút."
+        - alert: ShopHighErrorRate
+          expr: |
+            sum by (service) (rate(http_requests_total{namespace="shop", status=~"5.."}[2m]))
+              / sum by (service) (rate(http_requests_total{namespace="shop"}[2m])) > 0.05
+          for: 1m
+          labels: { severity: warning, team: nt548 }
+          annotations:
+            summary: "Tỉ lệ lỗi 5xx cao ở {{ $labels.service }}"
+            description: "Tỉ lệ lỗi hiện tại {{ $value | humanizePercentage }} (ngưỡng 5%)."
+        - alert: ShopHighLatencyP95
+          expr: |
+            histogram_quantile(0.95, sum by (service, le) (
+              rate(http_request_duration_seconds_bucket{namespace="shop"}[2m]))) > 0.5
+          for: 1m
+          labels: { severity: warning, team: nt548 }
+          annotations:
+            summary: "Độ trễ p95 cao ở {{ $labels.service }}"
+            description: "p95 = {{ $value | humanizeDuration }} (ngưỡng 500ms)."
+    - name: nt548.node
+      rules:
+        - alert: ShopNodeCPUHigh
+          expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m]))) > 80
+          for: 2m
+          labels: { severity: warning, team: nt548 }
+          annotations:
+            summary: "CPU node {{ $labels.instance }} cao"
+            description: "CPU đang dùng {{ $value | humanize }}% (ngưỡng 80%)."

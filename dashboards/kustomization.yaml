@@ -1,0 +1,10 @@
+namespace: monitoring
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+configMapGenerator:
+  - name: nt548-dashboard-cluster
+    files: [cluster-overview.json]
+  - name: nt548-dashboard-app
+    files: [shop-app.json]

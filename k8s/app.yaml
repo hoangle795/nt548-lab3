@@ -1,0 +1,118 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: frontend }
+  template:
+    metadata:
+      labels: { app: frontend, part-of: shop }
+    spec:
+      containers:
+        - name: app
+          image: shop-app:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: ROLE, value: frontend }
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources:
+            requests: { cpu: 25m, memory: 48Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: shop
+  labels: { app: frontend, part-of: shop }
+spec:
+  selector: { app: frontend }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: products
+  namespace: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: products }
+  template:
+    metadata:
+      labels: { app: products, part-of: shop }
+    spec:
+      containers:
+        - name: app
+          image: shop-app:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: ROLE, value: products }
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources:
+            requests: { cpu: 25m, memory: 48Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: products
+  namespace: shop
+  labels: { app: products, part-of: shop }
+spec:
+  selector: { app: products }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  namespace: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: orders }
+  template:
+    metadata:
+      labels: { app: orders, part-of: shop }
+    spec:
+      containers:
+        - name: app
+          image: shop-app:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: ROLE, value: orders }
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources:
+            requests: { cpu: 25m, memory: 48Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+  namespace: shop
+  labels: { app: orders, part-of: shop }
+spec:
+  selector: { app: orders }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
